@@ -1,0 +1,32 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["site/**", "**.md"]
+  pull_request:
+    paths-ignore: ["site/**", "**.md"]
+  workflow_dispatch:
+permissions: { contents: read }
+env:
+  CARGO_TERM_COLOR: never
+  # No Visual C++ runtime needed on the user's computer.
+  RUSTFLAGS: -C target-feature=+crt-static
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked --target x86_64-pc-windows-msvc
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AppSpace
+          path: target/x86_64-pc-windows-msvc/release/AppSpace.exe
+          if-no-files-found: error
