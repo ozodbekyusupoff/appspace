@@ -1,6 +1,6 @@
 # AppSpace
 
-Finds Windows apps by name and installs them with one button. [Website](https://app-space.web.app) · [Download AppSpace.exe](https://github.com/ozodbekyusupoff/appspace/releases/latest/download/AppSpace.exe) · [O'zbekcha](README.uz.md)
+Finds Windows apps by name and installs them with one button. [Website](https://appspace-app.web.app) · [Download AppSpace.exe](https://github.com/ozodbekyusupoff/appspace/releases/latest/download/AppSpace.exe) · [O'zbekcha](README.uz.md)
 
 Windows 10 (1809) or later. The interface is in English, Russian and Uzbek.
 

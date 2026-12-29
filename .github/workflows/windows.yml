@@ -18,15 +18,77 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ hashFiles('Cargo.lock') }}
       - run: cargo test --locked --target x86_64-pc-windows-msvc
+      - run: cp target/x86_64-pc-windows-msvc/debug/deps/windows_install-*.exe windows_install.exe
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with: { name: windows_install, path: windows_install.exe, if-no-files-found: error }
   build:
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: release-${{ hashFiles('Cargo.lock') }}
       - run: cargo build --release --locked --target x86_64-pc-windows-msvc
       - uses: actions/upload-artifact@v4
         with:
           name: AppSpace
           path: target/x86_64-pc-windows-msvc/release/AppSpace.exe
           if-no-files-found: error
+
+  # Really installs and removes apps, one runner per source.
+  install:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { source: winget, only: "7zip.7zip,PuTTY.PuTTY,Rufus.Rufus" }
+          - { source: store, only: XPDM1ZW6815MQM }
+          - { source: choco, only: "notepadplusplus,sumatrapdf" }
+          - { source: scoop, only: "cpu-z,vlc" }
+          - { source: github, only: rustdesk/rustdesk }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: windows_install }
+      - run: ./windows_install.exe --ignored --nocapture
+        env: { APPSPACE_ONLY: "${{ matrix.only }}", APPSPACE_REMOVE: "1" }
+
+  # Opens the released file and takes a picture of the screen.
+  open:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: AppSpace }
+      - shell: powershell
+        run: |
+          $p = Start-Process .\AppSpace.exe -PassThru
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$pwd\screen.png")
+          $p.Refresh()
+          if ($p.HasExited) { throw "AppSpace closed with code $($p.ExitCode)" }
+          "window: '$($p.MainWindowTitle)'"
+          if ($p.MainWindowTitle -ne 'AppSpace') { throw 'no window' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screen, path: screen.png }
